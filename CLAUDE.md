@@ -21,6 +21,8 @@ Permanent:
 | `apktool_workspace/modified/oneOS_Hvac/` | **the build tree**: unpacked APK with the mod applied, tracked in git |
 | `app/src/main/res/layout/pager_item_aircondition.xml` | **source of truth for the layout** |
 | `build_magisk_module.sh` | full cycle: copy layout → build → sign → zip |
+| `release.sh` | bump the version, tag, push; CI publishes the release |
+| `package_module.sh` | last step on its own: zip `magisk/`, write `build/update.json` |
 | `tools/find-orphan-resources.sh` | finds (and with `--apply` deletes) the firmware's unreferenced resources |
 | `docs/orphan-resources.md` | why `unknown/res/` is deleted, and how to re-derive the list |
 | `docs/orphan-resources.txt` | the orphan list of `1.0.20240929G(181)`, for the record only |
@@ -436,27 +438,21 @@ mismatch as a bug.
 ```
 
 The script copies the layout (Data Binding stripped) → `apktool b` → `jarsigner` →
-`build/oneOS_Hvac.zip`. Install via Magisk Manager → Modules → Install from storage.
+`package_module.sh` → `build/oneOS_Hvac.zip`. Install via Magisk Manager → Modules → Install from storage.
 
-### module.prop and the build date
+### Version and release
 
-`magisk/module.prop` is a **template**, and the build script never edits it. At zip time
-the script writes a stamped copy into a temp dir and injects that into the archive root,
-so builds leave no git churn:
+`magisk/module.prop` holds the module's own version, not the APK's. To release, add a
+`## X.Y.Z` section to `CHANGELOG.md` and run `./release.sh [fix|minor|major]` on `main`:
+it bumps `version` and `versionCode` (`X*10000 + Y*100 + Z`, a bare integer — Magisk cannot
+parse a quoted one), tags `vX.Y.Z` and pushes. `.github/workflows/release.yml` then builds,
+signs and publishes `oneOS_Hvac.zip` and `update.json`.
 
-- `version=<versionName> (<YYYY-MM-DD>)` — what Magisk Manager shows;
-- `buildDate=<YYYY-MM-DD>` — the same timestamp, machine-readable, readable on
-  device at `/data/adb/modules/oneOS_Hvac/module.prop`.
+`updateJson` in `module.prop` points at `update.json` of the latest release — that is what
+makes the "Update" button appear in Magisk. The Monjaro Widgets app installs the `.zip`
+asset of the latest release, so attach exactly one zip.
 
-Both lines are regenerated on every build, so do not add them to the template by hand.
-Keep `versionName` in the template current with the APK — the `version` field is derived
-from it.
-
-Note which fields actually reach a UI: the installer (`META-INF/.../update-binary`) reads
-only `id`; everything else is displayed by Magisk Manager, which knows `name`, `version`,
-`versionCode`, `author` and `description`. `versionName` and `platformBuildVersionName`
-are non-standard extras kept as provenance notes — Magisk Manager ignores them, which is
-why the build date goes into `version`.
+`./package_module.sh` repacks the zip around an already built APK (no keystore needed).
 
 On-device logs:
 

@@ -1,0 +1,62 @@
+# Релиз по тегу vX.Y.Z (его ставит ./release.sh): собирает и подписывает Magisk-модуль
+# и публикует GitHub Release с текстом из раздела «## X.Y.Z» CHANGELOG.md.
+# update.json в релизе — для кнопки «Обновить» в Magisk (updateJson в module.prop).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check version
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          grep -qx "version=$ver" magisk/module.prop \
+            || { echo "::error::Тег $GITHUB_REF_NAME не совпадает с version в magisk/module.prop"; exit 1; }
+          awk -v v="$ver" '$0 == "## " v {f = 1; next} /^## / {f = 0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::В CHANGELOG.md нет раздела «## $ver»"; exit 1; }
+          echo "VERSION=$ver" >> "$GITHUB_ENV"
+
+      - name: Install apktool
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/apktool.jar" \
+            https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  $RUNNER_TEMP/bin/apktool.jar" | sha256sum -c
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$RUNNER_TEMP/bin/apktool.jar" > "$RUNNER_TEMP/bin/apktool"
+          chmod +x "$RUNNER_TEMP/bin/apktool"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          [[ -n "$KEYSTORE_BASE64" ]] || { echo "::error::Нет секрета RELEASE_KEYSTORE_BASE64"; exit 1; }
+          base64 -d <<< "$KEYSTORE_BASE64" > oneOS_Hvac.keystore
+          ./build_magisk_module.sh
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --min-sdk-version 28 --print-certs magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/oneOS_Hvac.zip build/update.json \
+            --title "oneOS_Hvac $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
