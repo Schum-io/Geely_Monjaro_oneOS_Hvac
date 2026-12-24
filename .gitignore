@@ -53,3 +53,4 @@ magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk
 /wrapper
 /.tmp
 /kotlin-profile
+local.properties

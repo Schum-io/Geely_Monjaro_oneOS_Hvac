@@ -145,13 +145,13 @@ apktool b apktool_workspace/modified/oneOS_Hvac -o magisk/system/app/oneOS_Hvac/
 
 ### Подпись APK
 
-1. **Создание keystore** (только при первом использовании):
+1. **Создание keystore** (один раз; ключ и пароль сохраните в надёжном месте):
     ```bash
-    keytool -genkey -v -keystore oneOS_Hvac.keystore \
-        -alias oneOS_Hvac -keyalg RSA -keysize 2048 -validity 10000
+    keytool -genkeypair -keystore oneOS_Hvac.keystore -alias oneOS_Hvac \
+        -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Schum"
     ```
 
-2. **Настройка `.env` файла** в корне проекта:
+2. **Пароль для локальной сборки** — файл `.env` в корне проекта (в git не попадает), без кавычек:
     ```
     KEYSTORE_PASSWORD=ваш_пароль
     ```
@@ -177,14 +177,28 @@ apktool b apktool_workspace/modified/oneOS_Hvac -o magisk/system/app/oneOS_Hvac/
 1. Копирует изменённые layout файлы из `app/src/main/res/layout/` в `apktool_workspace/modified/oneOS_Hvac/res/layout/` (с удалением Data Binding)
 2. Собирает APK: `apktool b apktool_workspace/modified/oneOS_Hvac`
 3. Подписывает APK (пароль берётся из `.env`)
-4. Создаёт архив модуля: `./build/oneOS_Hvac.zip`
+4. Создаёт архив модуля `./build/oneOS_Hvac.zip` и `./build/update.json` (`package_module.sh`)
 
-> **Требования:** файл `.env` с переменной `KEYSTORE_PASSWORD` должен существовать до запуска скрипта.
+> **Требования:** `oneOS_Hvac.keystore` и файл `.env` с переменной `KEYSTORE_PASSWORD` должны существовать до запуска скрипта.
+
+### Релиз
+
+1. Допишите в `CHANGELOG.md` раздел `## <новая версия>`.
+2. В `main` запустите `./release.sh` (или `./release.sh minor` / `major`).
+
+Скрипт поднимет версию в `magisk/module.prop`, закоммитит `chore(release): X.Y.Z`, поставит тег
+`vX.Y.Z` и запушит. По тегу GitHub Actions соберёт и подпишет модуль и опубликует GitHub Release
+с текстом из CHANGELOG. Ключ подписи — в секретах репозитория `RELEASE_KEYSTORE_BASE64`
+и `RELEASE_KEYSTORE_PASSWORD`.
 
 ### Установка модуля
 
 Готовый модуль `./build/oneOS_Hvac.zip` устанавливается через **Magisk Manager** на устройстве:
 `Magisk → Modules → Установить из хранилища → oneOS_Hvac.zip`
+
+Нужен Magisk 20.4 или новее. Модуль также ставится из приложения
+[Monjaro Widgets](https://github.com/Schum-io/Geely_Monjaro_Widgets) — карточка «Расширенный климат».
+Дальше он обновляется из Magisk: когда выходит новая версия, в разделе «Модули» появляется кнопка «Обновить».
 
 ---
 
