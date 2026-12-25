@@ -145,24 +145,23 @@ apktool b apktool_workspace/modified/oneOS_Hvac -o magisk/system/app/oneOS_Hvac/
 
 ### Подпись APK
 
-1. **Создание keystore** (один раз; ключ и пароль сохраните в надёжном месте):
-    ```bash
-    keytool -genkeypair -keystore oneOS_Hvac.keystore -alias oneOS_Hvac \
-        -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Schum"
-    ```
+GMC подписывает свои приложения, в том числе климат, публичным ключом платформы из исходников
+Android (AOSP). Модуль подписан им же. Ключ лежит в `signing/`, это не секрет: он взят из
+[platform/build](https://android.googlesource.com/platform/build/+/refs/heads/android11-release/target/product/security/).
 
-2. **Пароль для локальной сборки** — файл `.env` в корне проекта (в git не попадает), без кавычек:
-    ```
-    KEYSTORE_PASSWORD=ваш_пароль
-    ```
+```bash
+APK=magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk
+zipalign -p -f 4 $APK $APK.aligned
+apksigner sign --v4-signing-enabled false --key signing/platform.pk8 --cert signing/platform.x509.pem \
+    --out $APK $APK.aligned
+```
 
-3. **Подпись APK**:
-    ```bash
-    jarsigner -verbose -sigalg SHA1withRSA -digestalg SHA1 \
-        -keystore oneOS_Hvac.keystore \
-        -storepass "$KEYSTORE_PASSWORD" \
-        magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk oneOS_Hvac
-    ```
+У Geely ключ свой, закрытый. Заводская прошивка при загрузке сверяет подписи системных приложений,
+и с чужим климатом ГУ может не загрузиться. В модифицированных прошивках (GMC и других) эта сверка
+обычно отключена. `magisk/customize.sh` проверяет это по самой ГУ, а не по названию прошивки:
+- системные приложения подписаны разными ключами: сверки нет, модуль ставится;
+- все подписаны тем же публичным ключом, что и модуль: тоже ставится;
+- все подписаны одним чужим ключом: установка останавливается.
 
 ---
 
@@ -176,10 +175,10 @@ apktool b apktool_workspace/modified/oneOS_Hvac -o magisk/system/app/oneOS_Hvac/
 
 1. Копирует изменённые layout файлы из `app/src/main/res/layout/` в `apktool_workspace/modified/oneOS_Hvac/res/layout/` (с удалением Data Binding)
 2. Собирает APK: `apktool b apktool_workspace/modified/oneOS_Hvac`
-3. Подписывает APK (пароль берётся из `.env`)
+3. Подписывает APK ключом из `signing/`
 4. Создаёт архив модуля `./build/oneOS_Hvac.zip` и `./build/update.json` (`package_module.sh`)
 
-> **Требования:** `oneOS_Hvac.keystore` и файл `.env` с переменной `KEYSTORE_PASSWORD` должны существовать до запуска скрипта.
+> **Требования:** apktool, Java и Android SDK build-tools (`ANDROID_HOME`, по умолчанию `~/Library/Android/sdk`).
 
 ### Релиз
 
@@ -188,15 +187,14 @@ apktool b apktool_workspace/modified/oneOS_Hvac -o magisk/system/app/oneOS_Hvac/
 
 Скрипт поднимет версию в `magisk/module.prop`, закоммитит `chore(release): X.Y.Z`, поставит тег
 `vX.Y.Z` и запушит. По тегу GitHub Actions соберёт и подпишет модуль и опубликует GitHub Release
-с текстом из CHANGELOG. Ключ подписи — в секретах репозитория `RELEASE_KEYSTORE_BASE64`
-и `RELEASE_KEYSTORE_PASSWORD`.
+с текстом из CHANGELOG.
 
 ### Установка модуля
 
 Готовый модуль `./build/oneOS_Hvac.zip` устанавливается через **Magisk Manager** на устройстве:
 `Magisk → Modules → Установить из хранилища → oneOS_Hvac.zip`
 
-Нужен Magisk 20.4 или новее. Модуль также ставится из приложения
+Нужны Magisk 20.4 или новее и прошивка без сверки подписей (GMC и другие моды): модуль проверит сам. Модуль также ставится из приложения
 [Monjaro Widgets](https://github.com/Schum-io/Geely_Monjaro_Widgets) — карточка «Расширенный климат».
 Дальше он обновляется из Magisk: когда выходит новая версия, в разделе «Модули» появляется кнопка «Обновить».
 

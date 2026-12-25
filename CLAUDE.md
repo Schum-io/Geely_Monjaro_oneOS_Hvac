@@ -412,8 +412,11 @@ manifest or a bad resource.
 
 **Signing.** The firmware APK is signed with the platform key (`META-INF/PLATFORM.*`
 or `TESTKEY.*`) and its manifest declares `android:sharedUserId="android.uid.system"`.
-The rebuilt APK is signed with a local keystore and only works as a Magisk module in
-`/system/app/`, shadowing the stock app.
+The rebuilt APK is signed with the public AOSP platform key (`signing/`), the one GMC uses for
+its repacked apps, and only works as a Magisk module in `/system/app/`, shadowing the stock app.
+Geely's factory platform key is different and private: on factory firmware the module would stop
+the boot. `magisk/customize.sh` therefore installs only when the running system-uid apps carry
+different keys (the mod turned the check off) or all carry the public key. It is not tied to GMC.
 
 **Repacked firmware APKs carry junk resources.** `1.0.20240929G(181)` has 1543 extra
 resource files under shortened names (`res/wF.xml`, `res/-1.webp`) left over from an
@@ -434,10 +437,10 @@ mismatch as a bug.
 ## 5. Building the module
 
 ```bash
-./build_magisk_module.sh     # requires .env with KEYSTORE_PASSWORD
+./build_magisk_module.sh     # needs apktool, Java and the Android SDK build-tools
 ```
 
-The script copies the layout (Data Binding stripped) → `apktool b` → `jarsigner` →
+The script copies the layout (Data Binding stripped) → `apktool b` → `apksigner` →
 `package_module.sh` → `build/oneOS_Hvac.zip`. Install via Magisk Manager → Modules → Install from storage.
 
 ### Version and release
@@ -452,7 +455,7 @@ signs and publishes `oneOS_Hvac.zip` and `update.json`.
 makes the "Update" button appear in Magisk. The Monjaro Widgets app installs the `.zip`
 asset of the latest release, so attach exactly one zip.
 
-`./package_module.sh` repacks the zip around an already built APK (no keystore needed).
+`./package_module.sh` repacks the zip around an already built APK.
 
 On-device logs:
 

@@ -31,5 +31,6 @@ git rev-parse -q --verify "refs/tags/v$ver" >/dev/null && { echo "Тег v$ver �
 perl -pi -e "s/^version=.*\$/version=$ver/; s/^versionCode=.*\$/versionCode=$code/" "$F"
 git commit -m "chore(release): $ver" -- "$F" CHANGELOG.md
 git tag "v$ver"
-git push origin HEAD "v$ver"
+# Всё или ничего: иначе при отставшем main ушёл бы только тег, и CI собрал бы старый код.
+git push --atomic origin HEAD "v$ver"
 echo "Релиз $cur → $ver (versionCode $code): сборка идёт в GitHub Actions."

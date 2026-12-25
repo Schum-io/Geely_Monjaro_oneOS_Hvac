@@ -19,20 +19,8 @@ NC='\033[0m' # No Color
 
 echo -e "${GREEN}=== Starting APK and Magisk module build ===${NC}"
 
-# The password comes from the environment (CI) or from the .env file (local builds)
-if [ -z "$KEYSTORE_PASSWORD" ] && [ -f .env ]; then
-    KEYSTORE_PASSWORD=$(sed -n 's/^KEYSTORE_PASSWORD=//p' .env)
-fi
-if [ -z "$KEYSTORE_PASSWORD" ]; then
-    echo -e "${RED}Error: KEYSTORE_PASSWORD is not set (environment or .env file)!${NC}"
-    exit 1
-fi
-
-# Never create a keystore here: a new key silently changes the APK signature
-if [ ! -f "oneOS_Hvac.keystore" ]; then
-    echo -e "${RED}Error: oneOS_Hvac.keystore not found, see README.md${NC}"
-    exit 1
-fi
+SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+BUILD_TOOLS="$SDK/build-tools/$(/bin/ls "$SDK/build-tools" | sort -V | tail -1)"
 
 # Remove the old APK file
 echo -e "${YELLOW}Removing the old APK file from magisk/system/app/oneOS_Hvac/${NC}"
@@ -175,14 +163,20 @@ fi
 
 echo -e "${GREEN}APK file built successfully${NC}"
 
-# Sign the APK file
+# Sign the APK file with the public AOSP platform key: GMC signs its own climate app with it.
+# The key is not a secret, see README.md.
 echo -e "${YELLOW}Signing the APK file...${NC}"
-jarsigner -verbose -sigalg SHA1withRSA -digestalg SHA1 -keystore oneOS_Hvac.keystore -storepass "$KEYSTORE_PASSWORD" ./magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk oneOS_Hvac
+APK=./magisk/system/app/oneOS_Hvac/oneOS_Hvac.apk
+"$BUILD_TOOLS/zipalign" -p -f 4 "$APK" "$APK.aligned" \
+    && "$BUILD_TOOLS/apksigner" sign --v4-signing-enabled false \
+        --key signing/platform.pk8 --cert signing/platform.x509.pem --out "$APK" "$APK.aligned"
 
 if [ $? -ne 0 ]; then
+    rm -f "$APK" "$APK.aligned"
     echo -e "${RED}Error while signing the APK file!${NC}"
     exit 1
 fi
+rm -f "$APK.aligned"
 
 echo -e "${GREEN}APK file signed successfully${NC}"
 
