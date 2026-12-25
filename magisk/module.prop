@@ -1,7 +1,7 @@
 id=oneOS_Hvac
 name=oneOS_Hvac
-version=1.5.1
-versionCode=10501
+version=1.5.2
+versionCode=10502
 updateJson=https://github.com/Schum-io/Geely_Monjaro_oneOS_Hvac/releases/latest/download/update.json
 author=https://github.com/Schum-io/Geely_Monjaro_oneOS_Hvac | telegram: @MrRobot55
 description=Adds steering wheel heating, front seat heating, ventilation and massage, and rear seat heating to the main climate screen.
